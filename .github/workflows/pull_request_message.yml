@@ -12,11 +12,15 @@ jobs:
 
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v2
+        uses: actions/checkout@v6
         with:
-          fetch-depth: 0
+          fetch-depth: 1
+          sparse-checkout: |
+            /ban_list.json
+            /scripts/
+          sparse-checkout-cone-mode: false
       - name: Greet Pull Request
-        uses: actions/github-script@v7
+        uses: actions/github-script@v8
         with:
           script: |
             const fs = require('fs');
@@ -43,7 +47,7 @@ jobs:
               return;
             }
 
-            github.rest.issues.createComment({
+            await github.rest.issues.createComment({
               issue_number: context.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,
@@ -51,13 +55,13 @@ jobs:
             })
 
       - name: Set up Python
-        uses: actions/setup-python@v2
+        uses: actions/setup-python@v6
         with:
-          python-version: 3.8
+          python-version: "3.12"
 
-      - name: Install PyGithub
+      - name: Install PyGithub and Pillow
         run: |
-          python -m pip install pygithub
+          python -m pip install pygithub==2.10.0 pillow==11.0.0
 
       - name: Check files
         run: |
@@ -67,20 +71,22 @@ jobs:
         id: script_result
 
       - name: Set PR return message
-        uses: actions/github-script@v7
+        uses: actions/github-script@v8
+        env:
+          ACTION_MESSAGE: ${{ env.ACTION_MESSAGE }}
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
-            github.rest.issues.createComment({
+            await github.rest.issues.createComment({
               issue_number: context.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,
-              body: '${{ env.ACTION_MESSAGE }}'
+              body: process.env.ACTION_MESSAGE
             })
 
       - name: Accept pull request on success
         if: ${{ env.ACTION_STATUS == 'success' }}
-        uses: pascalgn/automerge-action@v0.15.6
+        uses: pascalgn/automerge-action@v0.16.4
         env:
           GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}"
           MERGE_LABELS: ""
